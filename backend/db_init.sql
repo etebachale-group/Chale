@@ -1,0 +1,101 @@
+-- db_init.sql
+CREATE DATABASE IF NOT EXISTS chale CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE chale;
+
+-- Users
+CREATE TABLE IF NOT EXISTS users (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	username VARCHAR(100) NOT NULL UNIQUE,
+	email VARCHAR(150) NOT NULL UNIQUE,
+	password VARCHAR(255) NOT NULL,
+	role ENUM('usuario','creador','admin','superadmin') NOT NULL DEFAULT 'usuario',
+	subscription_plan_id BIGINT NULL,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Videos
+CREATE TABLE IF NOT EXISTS videos (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	title VARCHAR(255) NOT NULL,
+	description TEXT,
+	tags TEXT, -- guardar como CSV o JSON string
+	file_path VARCHAR(500),
+	thumbnail_path VARCHAR(500),
+	creator_id BIGINT NOT NULL,
+	is_live BOOLEAN DEFAULT FALSE,
+	is_exclusive BOOLEAN DEFAULT FALSE,
+	price INT DEFAULT 0,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+	FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Comments
+CREATE TABLE IF NOT EXISTS comments (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	video_id BIGINT NOT NULL,
+	user_id BIGINT NOT NULL,
+	content TEXT NOT NULL,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Subscription Plans
+CREATE TABLE IF NOT EXISTS subscription_plans (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	name VARCHAR(100) NOT NULL,
+	price INT DEFAULT 0,
+	currency VARCHAR(10) DEFAULT 'XAF',
+	features TEXT,
+	access_level INT DEFAULT 1,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- Payments
+CREATE TABLE IF NOT EXISTS payments (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	user_id BIGINT NOT NULL,
+	plan_id BIGINT,
+	amount INT,
+	currency VARCHAR(10) DEFAULT 'XAF',
+	provider VARCHAR(50),
+	provider_reference VARCHAR(255),
+	status ENUM('pending','completed','failed') DEFAULT 'pending',
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (user_id) REFERENCES users(id),
+	FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+);
+
+-- Admins (alternativa: usar users con role admin - aquí opcional)
+CREATE TABLE IF NOT EXISTS admins (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	username VARCHAR(100) NOT NULL UNIQUE,
+	email VARCHAR(150) NOT NULL UNIQUE,
+	password VARCHAR(255) NOT NULL,
+	role ENUM('superadmin','admin','moderator') DEFAULT 'admin',
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Likes
+CREATE TABLE IF NOT EXISTS likes (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	video_id BIGINT NOT NULL,
+	user_id BIGINT NOT NULL,
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE KEY ux_like_user_video (video_id, user_id),
+	FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Views (registro de vistas para control)
+CREATE TABLE IF NOT EXISTS views (
+	id BIGINT AUTO_INCREMENT PRIMARY KEY,
+	video_id BIGINT NOT NULL,
+	user_id BIGINT NULL,
+	ip VARCHAR(50),
+	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
+);
